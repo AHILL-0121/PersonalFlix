@@ -38,7 +38,7 @@ export default function EpisodeRows({
                             )}
                         </span>
                         <span>
-                            <div className="et">{ep.name}</div>
+                            <div className="et"><span className="et-n">{ep.e}. </span>{ep.name}</div>
                             <div className="ed">
                                 {ep.pos > 3 && !done && ep.dur > 0 && (
                                     <><span style={{ color: "var(--ember-2)" }}>{left(ep.pos, ep.dur)}</span> · </>

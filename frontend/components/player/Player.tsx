@@ -676,12 +676,12 @@ export default function Player({
                         <h3>{title.name}</h3>
                         <button className="p-btn" aria-label="Close" onClick={() => setDrawer(false)}><Icon name="x" /></button>
                     </div>
-                    {title.seasons.length > 1 && (
-                        <div className="season-tabs" style={{ margin: "0 12px 8px" }}>
+                    {title.seasons.length > 0 && (
+                        <select className="season-select" aria-label="Season" value={drawerSeason} onChange={(e) => setDrawerSeason(+e.target.value)}>
                             {title.seasons.map((s) => (
-                                <button key={s} className="season-tab" role="tab" aria-selected={s === drawerSeason} onClick={() => setDrawerSeason(s)}>S{s}</button>
+                                <option key={s} value={s}>Season {s}</option>
                             ))}
-                        </div>
+                        </select>
                     )}
                     <div className="drawer-list">
                         <EpisodeRows t={title} eps={drawerEps} currentId={ep.id} onPick={(x) => { setDrawer(false); if (x.id !== ep.id) goEp(x); }} />
