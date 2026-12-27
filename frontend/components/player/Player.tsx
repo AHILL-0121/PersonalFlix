@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import EpisodeRows from "@/components/home/EpisodeRows";
-import Art from "@/components/ui/Art";
 import Icon from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toasts";
 import { saveProgress } from "@/lib/progress";
@@ -74,8 +73,9 @@ export default function Player({
     const [idle, setIdle] = useState(false);
     const [resumeAt, setResumeAt] = useState<number | null>(null);
     const [resumeLeft, setResumeLeft] = useState(6);
-    const [upnext, setUpnext] = useState<{ shown: boolean; cancelled: boolean; t0: number }>({ shown: false, cancelled: false, t0: 0 });
-    const [ring, setRing] = useState(0);
+    const [upnext, setUpnext] = useState({ shown: false, cancelled: false });
+    const [ring, setRing] = useState(0); // auto-advance countdown, 0..1
+    const countedMs = useRef(0);
     const [panel, setPanel] = useState<null | "speed" | "audio">(null);
     const [drawer, setDrawer] = useState(false);
     const [drawerSeason, setDrawerSeason] = useState(ep.s);
@@ -366,21 +366,28 @@ export default function Player({
     // ── up next card during the credits, then auto-advance ──────────────────────
     useEffect(() => {
         if (!next || upnext.cancelled || phase !== "ready" || !dur) return;
-        if (time >= dur - UPNEXT_AT && !upnext.shown) setUpnext((u) => ({ ...u, shown: true, t0: performance.now() }));
+        if (time >= dur - UPNEXT_AT && !upnext.shown) {
+            countedMs.current = 0;
+            setRing(0);
+            setUpnext((u) => ({ ...u, shown: true }));
+        }
     }, [time, dur, next, upnext.cancelled, upnext.shown, phase]);
 
     useEffect(() => {
         if (!upnext.shown || !playing) return;
-        let raf = 0;
-        const loop = () => {
-            const el = (performance.now() - upnext.t0) / UPNEXT_MS;
+        // only time spent playing counts, so pausing freezes the fill where it is
+        let raf = 0, last = performance.now();
+        const loop = (now: number) => {
+            countedMs.current += Math.max(0, now - last);
+            last = now;
+            const el = countedMs.current / UPNEXT_MS;
             setRing(Math.min(1, el));
             if (el >= 1) { goEp(next); return; }
             raf = requestAnimationFrame(loop);
         };
         raf = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(raf);
-    }, [upnext.shown, upnext.t0, playing, goEp, next]);
+    }, [upnext.shown, playing, goEp, next]);
 
     useEffect(() => {
         const v = videoRef.current!;
@@ -651,22 +658,17 @@ export default function Player({
             </div>
 
             {next && (
-                <div className={`card-float upnext${upnext.shown && !upnext.cancelled ? " show" : ""}`} role="alertdialog" aria-label="Next episode">
-                    <div className="un-thumb"><Art t={title} kind="backdrop" src={next.thumb} label={false} /></div>
-                    <div className="un-t">
-                        <small>Next episode</small>
-                        <b>{code(next)} · {next.name}</b>
-                        <div className="un-actions">
-                            <button className="btn btn-primary btn-sm" onClick={() => goEp(next)}>
-                                <svg className="cd-ring" viewBox="0 0 40 40" aria-hidden="true">
-                                    <circle cx="20" cy="20" r="16" stroke="rgba(0,0,0,.2)" />
-                                    <circle cx="20" cy="20" r="16" stroke="#000" strokeDasharray="100.5" strokeDashoffset={100.5 * (1 - ring)} transform="rotate(-90 20 20)" strokeLinecap="round" />
-                                </svg>
-                                Play now
-                            </button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setUpnext((u) => ({ ...u, cancelled: true }))}>Cancel</button>
-                        </div>
-                    </div>
+                <div className={`upnext${upnext.shown && !upnext.cancelled ? " show" : ""}`} role="group" aria-label="Next episode">
+                    <button className="un-btn un-credits" onClick={() => setUpnext((u) => ({ ...u, cancelled: true }))}>Watch Credits</button>
+                    <button
+                        className="un-btn un-next"
+                        style={{ ["--p" as string]: `${ring * 100}%` }}
+                        title={`${code(next)} · ${next.name}`}
+                        onClick={() => goEp(next)}
+                    >
+                        <Icon name="play" />
+                        Next Episode
+                    </button>
                 </div>
             )}
 
