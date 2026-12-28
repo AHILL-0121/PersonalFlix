@@ -211,6 +211,7 @@ main { position: relative; z-index: 1; }
 .strip-head .label { text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 600; color: var(--text-3); }
 .strip-nav { display:flex; gap:6px; }
 .strip {
+  --frame-w: 150px; scroll-padding-left: 4px;
   display:flex; align-items:flex-start; gap: 12px; height: 380px;
   overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding: 4px 4px 18px;
   scrollbar-width: none; cursor: grab; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
@@ -219,7 +220,7 @@ main { position: relative; z-index: 1; }
 .strip::-webkit-scrollbar { display:none; }
 .strip.dragging { cursor: grabbing; scroll-snap-type: none; }
 .frame {
-  position: relative; flex: 0 0 150px; height: 58%; border-radius: var(--radius); container-type: inline-size;
+  position: relative; flex: 0 0 var(--frame-w); height: 58%; border-radius: var(--radius); container-type: inline-size;
   overflow: hidden; scroll-snap-align: start;
   transition: flex-basis .6s var(--ease), height .6s var(--ease), box-shadow .4s, filter .4s;
   filter: saturate(.7) brightness(.75);
@@ -629,8 +630,7 @@ footer { position: relative; z-index: 1; padding: 50px clamp(16px, 4vw, 48px) 11
   .hero { padding-top: 96px; gap: 20px; }
   .hero h1 { font-size: 48px; }
   .hero p.overview { font-size: 14px; margin: 12px 0 18px; -webkit-line-clamp: 3; line-clamp: 3; height: calc(1.6em * 3); }
-  .strip { height: 230px; }
-  .frame { flex-basis: 104px; }
+  .strip { --frame-w: 104px; height: 230px; }
   .frame.active { flex-basis: 156px; }
   .strip-nav { display: none; }
   .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -642,7 +642,6 @@ footer { position: relative; z-index: 1; padding: 50px clamp(16px, 4vw, 48px) 11
   .keys { grid-template-columns: 1fr; }
   .p-hide-sm { display: none; }
   .p-title b { font-size: 19px; }
-  .un-btn { padding: 10px 16px; font-size: 14px; gap: 8px; }
   .panel { left: 12px; right: 12px; width: auto; }
   .tabbar {
     display: flex; position: fixed; z-index: 50; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
@@ -654,6 +653,17 @@ footer { position: relative; z-index: 1; padding: 50px clamp(16px, 4vw, 48px) 11
   .tabbar button[aria-selected="true"] { color: var(--text); background: rgba(255,255,255,.07); }
   .tabbar svg { width: 20px; height: 20px; }
   .toasts { bottom: 96px; }
+}
+/* phones, either way up: compact next-episode buttons, clear of the notch and home bar */
+@media (max-width: 720px), (max-height: 500px) {
+  .upnext { right: max(16px, env(safe-area-inset-right)); bottom: calc(96px + max(18px, env(safe-area-inset-bottom))); gap: 8px; }
+  .player.idle .upnext { bottom: max(16px, env(safe-area-inset-bottom)); }
+  .un-btn { min-height: 40px; padding: 8px 14px; font-size: 13px; gap: 6px; }
+  .un-btn svg { width: 16px; height: 16px; }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .upnext { left: max(16px, env(safe-area-inset-left)); }
+  .un-btn { flex: 1; min-height: 44px; }
 }
 @media (hover: none) {
   .poster .reveal { display: none; }
