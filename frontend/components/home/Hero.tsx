@@ -41,9 +41,13 @@ export default function Hero({
         const n = (i + items.length) % items.length;
         autoT.current = 0;
         setIdx(n);
-        if (scroll && stripRef.current) {
-            const f = stripRef.current.children[n] as HTMLElement | undefined;
-            if (f) stripRef.current.scrollTo({ left: Math.max(0, f.offsetLeft - 8), behavior: reduced.current ? "auto" : "smooth" });
+        const strip = stripRef.current;
+        if (scroll && strip) {
+            // Aim for where the frame ends up, not where it is now: the previous frame is still
+            // shrinking, so measuring offsetLeft here overshoots and cuts the new one in half.
+            const css = getComputedStyle(strip);
+            const step = parseFloat(css.getPropertyValue("--frame-w")) + parseFloat(css.columnGap);
+            strip.scrollTo({ left: n * step, behavior: reduced.current ? "auto" : "smooth" });
         }
     }, [items.length]);
 
