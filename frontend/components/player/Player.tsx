@@ -76,6 +76,8 @@ export default function Player({
     const [upnext, setUpnext] = useState({ shown: false, cancelled: false });
     const [ring, setRing] = useState(0); // auto-advance countdown, 0..1
     const countedMs = useRef(0);
+    const [ended, setEnded] = useState(false); // stopped on the cover at the very end
+    const listRef = useRef<HTMLDivElement>(null);
     const [panel, setPanel] = useState<null | "speed" | "audio">(null);
     const [drawer, setDrawer] = useState(false);
     const [drawerSeason, setDrawerSeason] = useState(ep.s);
@@ -210,6 +212,7 @@ export default function Player({
         const onTime = () => {
             posRef.current = v.currentTime;
             setTime(v.currentTime);
+            if (!v.ended) setEnded(false); // seeked back or replaying: drop the cover
             for (let i = 0; i < v.buffered.length; i++) {
                 if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) >= v.currentTime) { setBuf(v.buffered.end(i)); break; }
             }
@@ -374,7 +377,7 @@ export default function Player({
     }, [time, dur, next, upnext.cancelled, upnext.shown, phase]);
 
     useEffect(() => {
-        if (!upnext.shown || !playing) return;
+        if (!upnext.shown || upnext.cancelled || !playing) return;
         // only time spent playing counts, so pausing freezes the fill where it is
         let raf = 0, last = performance.now();
         const loop = (now: number) => {
@@ -387,20 +390,28 @@ export default function Player({
         };
         raf = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(raf);
-    }, [upnext.shown, playing, goEp, next]);
+    }, [upnext.shown, upnext.cancelled, playing, goEp, next]);
 
     useEffect(() => {
         const v = videoRef.current!;
         const onEnded = () => {
+            // "Watch Credits", a movie or the last episode: stay here on the cover until the viewer decides
             if (next && !upnext.cancelled) goEp(next);
-            else {
-                toast(`Finished ${title.name}`, true);
-                leave();
-            }
+            else setEnded(true);
         };
         v.addEventListener("ended", onEnded);
         return () => v.removeEventListener("ended", onEnded);
-    }, [goEp, leave, next, title.name, toast, upnext.cancelled]);
+    }, [goEp, next, upnext.cancelled]);
+
+    // ── episode drawer opens on the episode that is playing ─────────────────────
+    useEffect(() => {
+        const list = listRef.current;
+        if (!drawer || !list) return;
+        const row = list.querySelector(".ep.current");
+        if (!row) { list.scrollTop = 0; return; } // another season
+        const r = row.getBoundingClientRect(), l = list.getBoundingClientRect();
+        list.scrollTop += r.top - l.top - (l.height - r.height) / 2;
+    }, [drawer, drawerSeason]);
 
     // ── chrome auto-hide ────────────────────────────────────────────────────────
     const showChrome = useCallback((stay = false) => {
@@ -540,6 +551,9 @@ export default function Player({
                 onPointerUp={(e) => (e.pointerType === "mouse" ? togglePlay() : toggleChromeTouch())}
                 poster={title.backdrop ?? undefined}
             />
+            {ended && (title.backdrop || title.poster) && (
+                <img className="p-cover" src={title.backdrop ?? title.poster ?? undefined} alt="" />
+            )}
             <div className="tapzone l" onPointerUp={(e) => onZone("l", e)} />
             <div className="tapzone r" onPointerUp={(e) => onZone("r", e)} />
             {ripples.map((r) => (
@@ -658,11 +672,13 @@ export default function Player({
             </div>
 
             {next && (
-                <div className={`upnext${upnext.shown && !upnext.cancelled ? " show" : ""}`} role="group" aria-label="Next episode">
-                    <button className="un-btn un-credits" onClick={() => setUpnext((u) => ({ ...u, cancelled: true }))}>Watch Credits</button>
+                <div className={`upnext${ended || (upnext.shown && !upnext.cancelled) ? " show" : ""}`} role="group" aria-label="Next episode">
+                    {!ended && (
+                        <button className="un-btn un-credits" onClick={() => setUpnext((u) => ({ ...u, cancelled: true }))}>Watch Credits</button>
+                    )}
                     <button
                         className="un-btn un-next"
-                        style={{ ["--p" as string]: `${ring * 100}%` }}
+                        style={{ ["--p" as string]: `${ended ? 100 : ring * 100}%` }}
                         title={`${code(next)} · ${next.name}`}
                         onClick={() => goEp(next)}
                     >
@@ -685,7 +701,7 @@ export default function Player({
                             ))}
                         </select>
                     )}
-                    <div className="drawer-list">
+                    <div className="drawer-list" ref={listRef}>
                         <EpisodeRows t={title} eps={drawerEps} currentId={ep.id} onPick={(x) => { setDrawer(false); if (x.id !== ep.id) goEp(x); }} />
                     </div>
                 </aside>
